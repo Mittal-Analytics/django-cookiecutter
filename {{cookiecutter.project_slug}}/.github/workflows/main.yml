@@ -1,65 +1,91 @@
-name: Automated Testing
+name: Django checks
 
-on: [push]
+on:
+  push:
+  pull_request:
 
-{% raw %}concurrency:
-  group: ${{ github.ref }}
-  cancel-in-progress: true{% endraw %}
+concurrency:
+  group: django-{% raw %}${{ github.ref }}{% endraw %}
+  cancel-in-progress: true
 
 jobs:
-  run_tests:
-    runs-on: ubuntu-latest
-
+  checks:
+    runs-on: ubuntu-24.04
+{% if cookiecutter.database == "postgres" %}
+    services:
+      database:
+        image: postgres:16
+        env:
+          POSTGRES_DB: {{cookiecutter.project_slug}}_test
+          POSTGRES_USER: {{cookiecutter.project_slug}}
+          POSTGRES_PASSWORD: test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U {{cookiecutter.project_slug}} -d {{cookiecutter.project_slug}}_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+{% else %}
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: {{cookiecutter.project_slug}}_test
+          MYSQL_USER: {{cookiecutter.project_slug}}
+          MYSQL_PASSWORD: test-password
+          MYSQL_ROOT_PASSWORD: root-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot-password"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+{% endif %}
+    env:
+{% if cookiecutter.database == "postgres" %}
+      TEST_DATABASE_URL: postgresql://{{cookiecutter.project_slug}}:test-password@127.0.0.1:5432/{{cookiecutter.project_slug}}_test
+      DATABASE_URL: postgresql://{{cookiecutter.project_slug}}:test-password@127.0.0.1:5432/{{cookiecutter.project_slug}}_test
+{% else %}
+      TEST_DATABASE_URL: mysql://{{cookiecutter.project_slug}}:test-password@127.0.0.1:3306/{{cookiecutter.project_slug}}_test
+      DATABASE_URL: mysql://{{cookiecutter.project_slug}}:test-password@127.0.0.1:3306/{{cookiecutter.project_slug}}_test
+{% endif %}
+      DJANGO_SECRET_KEY: ci-only-secret-with-more-than-fifty-unique-characters-2026
+      DJANGO_ALLOWED_HOSTS: 127.0.0.1,localhost,testserver
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://127.0.0.1
+      DJANGO_SECURE_SSL_REDIRECT: "true"
+      DJANGO_SECURE_COOKIES: "true"
+      DJANGO_SECURE_HSTS_SECONDS: "3600"
     steps:
-      - uses: actions/checkout@v2
-
-      # list of pre-installed softwares is provided here:
-      # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md
-      - name: start mysql server already installed in the image
-        run: |
-          sudo systemctl start mysql.service
-          sudo mysql --version
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: "requirements**.txt"
-
-      - name: Set up Python version
-        uses: actions/setup-python@v5
+          cache-dependency-glob: "requirements/*.txt"
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
-
-      - name: Checking python version
-        run: python --version
-
-      - name: Install pre dependencies
+          python-version: "{{cookiecutter.python_version}}"
+{% if cookiecutter.database == "mysql" %}
+      - name: Install MySQL build dependencies
+        run: sudo apt-get update && sudo apt-get install --yes default-libmysqlclient-dev pkg-config
+{% endif %}
+      - name: Install dependencies
+        run: uv pip sync --system requirements/requirements-dev.txt
+      - name: Static checks
         run: |
-          sudo apt-get update
-          sudo apt install -y build-essential pkg-config python3-dev
-          sudo apt-get install libmysqlclient-dev
-
-      - name: Create MySQL user
+          ruff check .
+          ruff format --check .
+          djlint templates --check
+          python scripts/check_file_sizes.py
+          python -m compileall -q {{cookiecutter.project_slug}} tests
+      - name: Django checks
         run: |
-          sudo mysql -uroot -proot -e "create user 'py-user' identified by 'p@@sWord';"
-          sudo mysql -uroot -proot -e "grant all privileges on *.* to 'py-user';"
-
-      - name: Verify Mysql connection
-        env:
-          PORT: 3306
-          MYSQL_USER: py-user
-          MYSQL_PASSWORD: p@@sWord
-          HOST: "127.0.0.1"
-        run: mysqladmin ping -h$HOST --port $PORT -u$MYSQL_USER -p$MYSQL_PASSWORD
-
-      - name: Install dependencies from requirements
-        run: uv pip install -r requirements/requirements-dev.txt
-        env:
-          UV_SYSTEM_PYTHON: 1
-
-      - name: Run tests
-        run: |
-          cp .env.sample .env
-          python -Wa manage.py test --exclude-tag=external --verbosity=2 --settings={{cookiecutter.project_slug}}.settings.test
-
+          python manage.py check --settings={{cookiecutter.project_slug}}.settings.test
+          python manage.py check --deploy --settings={{cookiecutter.project_slug}}.settings.production
+          python manage.py makemigrations --check --dry-run --settings={{cookiecutter.project_slug}}.settings.test
+          python manage.py migrate --noinput --settings={{cookiecutter.project_slug}}.settings.test
+          python manage.py migrate --check --settings={{cookiecutter.project_slug}}.settings.test
+          python manage.py collectstatic --noinput --settings={{cookiecutter.project_slug}}.settings.production
+      - name: Tests
+        run: pytest --create-db

@@ -1,27 +1,8 @@
-django
-uwsgi
-ipython
-
-{% if cookiecutter.database == "postgres" %}
-pgvector
-psycopg[binary]
-{% else %}
-mysqlclient
-{% endif %}
-
-sqlparse
-pymemcache
-
-# 12-factor security
-django-environ
-
-# Django
-pytz
-geoip2
-
-# Run the following after updating this file:
-# uv pip compile requirements/requirements.in --upgrade -o requirements/requirements.txt
-#
-# to list new packages: uv pip list --outdated
-# to sync pip installations: pip-sync requirements/requirements.txt
-# the sync will uninstall unused packages too
+# Production dependencies. Compile with:
+# uv pip compile --python-version {{cookiecutter.python_version}} requirements/requirements.in -o requirements/requirements.txt
+Django>=6.1,<6.2
+django-environ>=0.12,<0.13
+gunicorn>=23,<24
+{% if cookiecutter.database == "postgres" %}psycopg[binary]>=3.2,<3.3
+{% else %}mysqlclient>=2.2,<3
+{% endif %}whitenoise>=6.9,<7

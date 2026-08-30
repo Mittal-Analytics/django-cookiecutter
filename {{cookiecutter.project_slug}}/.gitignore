@@ -1,24 +1,16 @@
-# Python bytecode:
-*.pyc
-*.pyo
-
-logs/*
-!.gitkeep
-node_modules
-tmp
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+.env
+.envrc.local
+var/
+tmp/
+*.sqlite3
 .DS_Store
-
-# Editor temp files:
-_direnv_hook
-.vscode
-.idea
+.idea/
+.vscode/
 *.swp
 *~
-tmp
-
-# project templates
-.env
-.envrc
-db.sqlite3
-
-.venv

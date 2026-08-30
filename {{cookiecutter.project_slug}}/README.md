@@ -1,92 +1,57 @@
-# About {{cookiecutter.project_name}}
+# {{cookiecutter.project_name}}
 
-<< What does this project do >>
+Generated from the Mittal Analytics Django foundation with Python
+{{cookiecutter.python_version}}, Django 6.1, {{cookiecutter.database}}, and
+{{cookiecutter.deployment}} deployment files.
 
-## Problem statement
-
-- << ______ >>
-- is a problem for << ------ >>
-- because << --------- >>.
-
-
-## Getting the local server running
-
-{% if cookiecutter.database == "postgres" %}
-- Install `postgresql`: https://www.postgresql.org/download/
-{% else %}
-- Install `mysql`: https://dev.mysql.com/doc/refman/8.4/en/installing.html
-{% endif %}
+## Setup
 
 ```bash
-# Clone repository
-git clone <repo-link>
-cd {{cookiecutter.project_slug}}
-
-# creating virtual env
-uv venv --python=python3.13
-source .venv/bin/activate
-
-# create a new database
-{% if cookiecutter.database == "postgres" %}
-# check if we can login to shell
-psql -d postgres  # psql -d postgres -U postgres
-exit
-
-# create new user
-psql -d postgres -c "CREATE USER \"py-user\" WITH PASSWORD 'p@@sWord';"
-psql -d postgres -c "ALTER ROLE \"py-user\" CREATEDB;"
-
-# login to shell as user
-psql -d postgres -U "py-user"
-CREATE DATABASE {{cookiecutter.project_slug}}_db;
-CREATE DATABASE test_{{cookiecutter.project_slug}}_db;
-
-# Create PostgreSQL users
-GRANT ALL PRIVILEGES ON DATABASE {{cookiecutter.project_slug}}_db TO "py-user";
-GRANT ALL PRIVILEGES ON DATABASE test_{{cookiecutter.project_slug}}_db TO "py-user";
-\q
-{% else %}
-mysql -u root -p --default-character-set=utf8mb4
-CREATE DATABASE {{cookiecutter.project_slug}}_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-CREATE DATABASE test_{{cookiecutter.project_slug}}_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-
-# Create MySQL users
-create user 'py-user' identified by 'p@@sWord';
-grant all privileges on {{cookiecutter.project_slug}}_db.* to 'py-user';
-grant all privileges on test_{{cookiecutter.project_slug}}_db.* to 'py-user';
-flush privileges;
-exit
-{% endif %}
-
-# install dependencies
-uv pip install -r requirements/requirements-dev.txt
-
-# install pre-commit hooks
-pre-commit install
-
-# Provide database authentications
+uv venv --python {{cookiecutter.python_version}} .venv
+uv pip sync --python .venv/bin/python requirements/requirements-dev.txt
 cp .env.sample .env
-# update the .env file with mysql username, password and database name
-vi .env
-
-# Create database and tables
-python manage.py migrate
-
-# Start development server
-python manage.py runserver
 ```
 
-## Running Tests
+Create the selected database and update `DATABASE_URL` in `.env`.
+PostgreSQL 16 is the default and recommended option:
 
+```sql
+CREATE ROLE {{cookiecutter.project_slug}} LOGIN PASSWORD 'change-me' CREATEDB;
+CREATE DATABASE {{cookiecutter.project_slug}} OWNER {{cookiecutter.project_slug}};
 ```
+
+Then initialize and run the project:
+
+```bash
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py check
+.venv/bin/python manage.py runserver
+```
+
+## Quality gates
+
+```bash
+ruff check .
+ruff format --check .
+djlint templates --check
+python scripts/check_file_sizes.py
+python manage.py makemigrations --check --dry-run
 pytest
-pytest -k test_particular
-# recreate db
-pytest --create-db -k test_ws_chat
 ```
+
+CI tests against the selected database service. SQLite is used only when the
+isolated test settings have no `TEST_DATABASE_URL`.
 
 ## Deployment
 
+{% if cookiecutter.deployment == "systemd" %}Adapt the example unit in `deploy/systemd/`; it is never installed automatically.
+{% elif cookiecutter.deployment == "docker" %}Use the files in `deploy/docker/` after replacing development credentials. Apply migrations explicitly with `docker compose -f deploy/docker/docker-compose.yml run --rm web python manage.py migrate` before starting the web service.
+{% else %}No deployment files were generated.
+{% endif %}
+Before starting any service, set a production secret and database URL, then run:
+
 ```bash
-git push live
+python manage.py check --deploy --settings={{cookiecutter.project_slug}}.settings.production
+python manage.py migrate --check --settings={{cookiecutter.project_slug}}.settings.production
+python manage.py collectstatic --noinput --settings={{cookiecutter.project_slug}}.settings.production
 ```

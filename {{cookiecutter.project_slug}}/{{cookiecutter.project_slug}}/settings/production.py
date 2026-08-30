@@ -1,62 +1,44 @@
-"""Production settings and globals."""
+"""Production settings for Gunicorn deployments."""
 
-from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 
-from .base import *  # noqa
+from .base import *
 
 DEBUG = False
-PRODUCTION = True
-ALLOWED_HOSTS = [
-    "{{cookiecutter.domain_name}}",
-]
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="webmaster@localhost")
+SERVER_EMAIL = env("SERVER_EMAIL", default=DEFAULT_FROM_EMAIL)
 
-TEMP_ROOT = "/tmp"
-WEB_ROOT = Path("/home/{{cookiecutter.uberspace_login}}/html")
-STATIC_ROOT = WEB_ROOT / "static"
-STATIC_URL = "/static/"
-MEDIA_ROOT = WEB_ROOT / "media"
-MEDIA_URL = "/media/"
+if SECRET_KEY.startswith("django-insecure-"):
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set for production")
+EXPECTED_ENGINE = "django.db.backends.{% if cookiecutter.database == 'postgres' %}postgresql{% else %}mysql{% endif %}"
+if DATABASES["default"]["ENGINE"] != EXPECTED_ENGINE:
+    raise ImproperlyConfigured(
+        "Production requires the selected {{cookiecutter.database}} database backend"
+    )
 
-
-# HTTPS settings
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-CSRF_TRUSTED_ORIGINS = ["https://{{cookiecutter.domain_name}}"]
-
-# EMAIL CONFIGURATION
-# This is default used for error reports
-# For updates, use utilities.mailer
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "localhost"
-EMAIL_PORT = 25
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = ""
-EMAIL_HOST_PASSWORD = ""
-DEFAULT_FROM_EMAIL = (
-    "{{cookiecutter.project_name}} <no-reply@{{cookiecutter.domain_name}}>"
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=False)
+SESSION_COOKIE_SECURE = env.bool("DJANGO_SECURE_COOKIES", default=False)
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False
 )
-SERVER_EMAIL = (
-    "{{cookiecutter.project_name}} Server <no-reply@{{cookiecutter.domain_name}}>"
-)
+SECURE_HSTS_PRELOAD = env.bool("DJANGO_SECURE_HSTS_PRELOAD", default=False)
 
-# CACHE CONFIGURATION
-# See: https://docs.djangoproject.com/en/dev/ref/settings/#caches
-
-# See the memcache utilisation using: $ memcstat --servers="127.0.0.1"
-
-CACHES = {
+MAILERS = {
     "default": {
-        "BACKEND": "django.core.cache.backends.memcached.PyMemcacheCache",
-        "LOCATION": "127.0.0.1:11211",
-        "TIMEOUT": 30000,  # Every 8 hours
-        # can use below in case of memcache error
-        # "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        # "LOCATION": "unique-snowflake",
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": env("SMTP_HOST", default="localhost"),
+            "port": env.int("SMTP_PORT", default=25),
+            "username": env("SMTP_USERNAME", default=""),
+            "password": env("SMTP_PASSWORD", default=""),
+            "use_tls": env.bool("SMTP_USE_TLS", default=False),
+            "use_ssl": env.bool("SMTP_USE_SSL", default=False),
+            "timeout": env.int("SMTP_TIMEOUT", default=10),
+        },
     }
 }
-
-CACHE_MIDDLEWARE_KEY_PREFIX = "dj51"
-
-# cached_db is write-through cache where all reads are from cache
-# while writes in both in db and cache
-SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"

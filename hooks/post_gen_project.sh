@@ -1,23 +1,29 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# copy stylesheets
-echo "updating css"
-curl -s "https://raw.githubusercontent.com/pratyushmittal/snippets/refs/heads/main/css/style.css" > "www/css/style.css"
-curl -s "https://raw.githubusercontent.com/pratyushmittal/snippets/refs/heads/main/css/django-forms.css" >> "www/css/style.css"
-curl -s "https://raw.githubusercontent.com/pratyushmittal/snippets/refs/heads/main/css/breadcrumbs.css" >> "www/css/style.css"
+# Generation must be deterministic and offline-safe. All project assets are
+# vendored in this template; this hook performs local cleanup only.
+case "{{ cookiecutter.deployment }}" in
+  systemd)
+    rm -rf deploy/docker
+    ;;
+  docker)
+    rm -rf deploy/systemd
+    ;;
+  none)
+    rm -rf deploy
+    ;;
+  *)
+    printf 'Unsupported deployment option: %s\n' "{{ cookiecutter.deployment }}" >&2
+    exit 1
+    ;;
+esac
 
-
-echo "Project setup compalete"
-echo "run these commands"
-echo "cd {{cookiecutter.project_slug}}"
-echo "direnv allow"
-echo "git init ."
-echo "cp .env.sample .env"
-echo "uv venv --python=python3.13"
-echo "source .venv/bin/activate"
-echo "uv pip compile requirements/requirements.in --upgrade -o requirements/requirements.txt"
-echo "uv pip install -r requirements/requirements-dev.txt"
-echo "pre-commit install"
-echo "pre-commit autoupdate"
-echo "git add . -A"
-echo "git commit -m 'Initial commit'"
+printf '\nProject generated without network access.\n'
+printf 'Next steps:\n'
+printf '  cd %s\n' "{{ cookiecutter.project_slug }}"
+printf '  uv venv --python %s .venv\n' "{{ cookiecutter.python_version }}"
+printf '  uv pip sync --python .venv/bin/python requirements/requirements-dev.txt\n'
+printf '  cp .env.sample .env\n'
+printf '  .venv/bin/python manage.py migrate\n'
+printf '  .venv/bin/python manage.py check\n'

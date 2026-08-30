@@ -1,0 +1,21 @@
+[Unit]
+Description={{cookiecutter.project_name}} Django service
+After=network.target {% if cookiecutter.database == "postgres" %}postgresql.service{% else %}mysql.service{% endif %}
+
+[Service]
+Type=notify
+User={{cookiecutter.project_slug}}
+Group={{cookiecutter.project_slug}}
+WorkingDirectory=/srv/{{cookiecutter.project_slug}}
+EnvironmentFile=/srv/{{cookiecutter.project_slug}}/.env
+Environment=DJANGO_SETTINGS_MODULE={{cookiecutter.project_slug}}.settings.production
+ExecStart=/srv/{{cookiecutter.project_slug}}/.venv/bin/gunicorn {{cookiecutter.project_slug}}.wsgi:application --config gunicorn.conf.py
+ExecReload=/bin/kill -s HUP $MAINPID
+KillSignal=SIGQUIT
+TimeoutStopSec=30
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

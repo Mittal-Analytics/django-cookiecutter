@@ -1,0 +1,25 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+extend-exclude = [".venv", "migrations", "var"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C90", "DJ", "RUF"]
+ignore = ["DJ001", "E501", "RUF012"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.per-file-ignores]
+"*/settings/*.py" = ["F403", "F405"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "{{cookiecutter.project_slug}}.settings.test"
+python_files = ["test_*.py", "tests.py"]
+addopts = "--strict-markers --strict-config --reuse-db"
+testpaths = ["tests"]
+
+[tool.djlint]
+profile = "django"
+indent = 2
+max_blank_lines = 2

@@ -1,20 +1,56 @@
 -r requirements.txt
 
-# for linting
-pre-commit
-
-# django typing
-django-types
-django-stubs-ext
-
-# for debugging
-django-debug-toolbar
-ipdb
-
-# for tests
-factory-boy
-time-machine
-pytest
-pytest-django
-pytest-asyncio
-
+cfgv==3.5.0
+    # via pre-commit
+click==8.5.0
+    # via djlint
+coverage==7.16.0
+    # via pytest-cov
+cssbeautifier==2.0.3
+    # via djlint
+distlib==0.4.3
+    # via virtualenv
+djlint==1.44.2
+    # via -r requirements/requirements-dev.in
+editorconfig==0.17.1
+    # via cssbeautifier, jsbeautifier
+filelock==3.32.4
+    # via python-discovery, virtualenv
+identify==2.6.19
+    # via pre-commit
+iniconfig==2.3.0
+    # via pytest
+jsbeautifier==2.0.3
+    # via cssbeautifier, djlint
+json5==0.15.0
+    # via djlint
+nodeenv==1.10.0
+    # via pre-commit
+pathspec==1.1.1
+    # via djlint
+platformdirs==4.11.5
+    # via virtualenv
+pluggy==1.6.0
+    # via pytest, pytest-cov
+pre-commit==4.6.2
+    # via -r requirements/requirements-dev.in
+pygments==2.21.0
+    # via pytest
+pytest==8.4.2
+    # via -r requirements/requirements-dev.in
+pytest-cov==6.3.0
+    # via -r requirements/requirements-dev.in
+pytest-django==4.14.0
+    # via -r requirements/requirements-dev.in
+python-discovery==1.6.0
+    # via virtualenv
+pyyaml==6.0.3
+    # via pre-commit, djlint
+regex==2026.7.19
+    # via djlint
+ruff==0.12.12
+    # via -r requirements/requirements-dev.in
+virtualenv==21.7.7
+    # via pre-commit
+typing-extensions==4.16.0
+    # via djlint

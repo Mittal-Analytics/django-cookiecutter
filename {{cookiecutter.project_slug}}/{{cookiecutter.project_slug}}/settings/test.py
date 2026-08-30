@@ -1,29 +1,26 @@
-import os
+"""CI uses the selected database; local isolated tests may fall back to SQLite."""
 
-from .base import *  # noqa
+from .base import *
 
-ALLOWED_HOSTS = ["testserver"]
-
-TEMP_ROOT = os.path.join(BASE_DIR, "tmp", "tests")  # noqa
-
-
-# EMAIL CONFIGURATION
-# See: https://docs.djangoproject.com/en/dev/ref/settings/#email-backend
-EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-
-STORAGES = {
-    "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
-    "staticfiles": {
-        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
-    },
-}
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+SECRET_KEY = "test-secret-key"
+DEBUG = False
+ALLOWED_HOSTS = ["testserver", "localhost"]
+TEST_DATABASE_URL = env("TEST_DATABASE_URL", default="")
+if TEST_DATABASE_URL:
+    DATABASES = {"default": env.db_url_config(TEST_DATABASE_URL)}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": ":memory:",
+        }
     }
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
-# cached_db is write-through cache where all reads are from cache
-# while writes in both in db and cache
-SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
+MIDDLEWARE = [
+    item for item in MIDDLEWARE if item != "whitenoise.middleware.WhiteNoiseMiddleware"
+]

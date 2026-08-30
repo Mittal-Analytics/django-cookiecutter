@@ -1,38 +1,32 @@
-# Python support can be specified down to the minor or micro version
-# (e.g. 3.6 or 3.6.3).
-# OS Support also exists for jessie & stretch (slim and full).
-# See https://hub.docker.com/r/library/python/ for all supported Python
-# tags from Docker Hub.
-FROM ghcr.io/astral-sh/uv:python3.13-bookworm
-ENV PYTHONUNBUFFERED 1
+FROM python:{{cookiecutter.python_version}}-slim
 
-# Install Libraries
-# libpoppler-cpp-dev for pdftotext
-RUN apt update && apt install -y \
-	cron \
-	unzip \
-	vim \
-	libpoppler-cpp-dev
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Create virtual env and use it automatically
-# https://docs.astral.sh/uv/guides/integration/docker/#installing-a-package
-RUN uv venv /opt/venv
-# Use the virtual environment automatically
-ENV VIRTUAL_ENV=/opt/venv
-# Place entry points in the environment at the front of the path
-ENV PATH="/opt/venv/bin:$PATH"
-
-# Pip install
 WORKDIR /app
-ADD ./requirements/ /app/requirements/
-RUN uv pip install -r requirements/requirements.txt
+{% if cookiecutter.database == "mysql" %}
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        default-libmysqlclient-dev \
+        gcc \
+        libmariadb3 \
+        pkg-config
+{% endif %}
+COPY requirements/ requirements/
+RUN pip install --no-cache-dir --requirement requirements/requirements.txt
+{% if cookiecutter.database == "mysql" %}
+RUN apt-get purge --yes --auto-remove default-libmysqlclient-dev gcc pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+{% endif %}
+COPY . .
+RUN DJANGO_SECRET_KEY=container-build-only-secret-not-for-runtime \
+    DJANGO_ALLOWED_HOSTS=localhost \
+{% if cookiecutter.database == "postgres" %}
+    DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \
+{% else %}
+    DATABASE_URL=mysql://build:build@127.0.0.1:3306/build \
+{% endif %}
+    python manage.py collectstatic --noinput --settings={{cookiecutter.project_slug}}.settings.production
 
-# Add rest of the code
-ADD . /app/
-
-# Not root
-# might need to run `chown www-data:www-data /data/www` on system level if the www directory are already created by other service
-USER www-data
-
-EXPOSE 8000
-CMD daphne -b 0.0.0.0 -p 8000 {{cookiecutter.project_slug}}.asgi:application
+USER 65532:65532
+CMD ["gunicorn", "{{cookiecutter.project_slug}}.wsgi:application", "--config", "gunicorn.conf.py"]
